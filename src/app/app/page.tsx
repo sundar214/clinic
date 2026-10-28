@@ -4,6 +4,8 @@ import { requirePage } from "@/server/page";
 import { clinicSummary } from "@/server/clinic";
 import { myAssignedDoctors, mySchedulers } from "@/server/staff";
 import { can } from "@/lib/permissions";
+import { dayCounts } from "@/server/appointments";
+import { todayIn } from "@/lib/dates";
 
 export const metadata = { title: "Dashboard" };
 
@@ -11,12 +13,20 @@ export default async function Dashboard() {
   const s = await requirePage();
   const a = s.ctx.actors;
   const greeting = `Hello, ${s.user.firstName}`;
+  const today = s.clinic ? todayIn(s.clinic.timeZone) : "";
+  const counts = can(a, "calendar.view") ? await dayCounts(s.ctx, today) : null;
+  const apptFigures = counts ? [
+    { label: "Today's appointments", value: counts.today },
+    { label: "Upcoming", value: counts.upcoming },
+    { label: "Awaiting confirmation", value: counts.toConfirm, tone: counts.toConfirm ? ("wait" as const) : undefined },
+  ] : [];
 
   if (can(a, "staff.view")) {
     const sum = await clinicSummary(s.ctx);
     const steps = [
       { done: true, label: "Register and confirm your email", href: null },
       { done: sum.doctors > 0, label: "Add your first doctor", href: "/app/employees/new?category=doctor" },
+      { done: sum.hoursSet, label: "Set each doctor's working hours", href: "/app/availability" },
       { done: sum.schedulers > 0, label: "Add a scheduler and choose their doctors", href: "/app/employees/new?category=scheduler" },
       { done: s.user.mfaEnabled, label: "Turn on two-step verification for your account", href: "/app/profile#security" },
     ];
@@ -29,9 +39,9 @@ export default async function Dashboard() {
             <Link href="/app/employees/new?category=scheduler" className="btn btn-quiet">Add scheduler</Link>
           </>} />
         <Figures items={[
+          ...apptFigures,
           { label: "Doctors", value: sum.doctors },
           { label: "Schedulers", value: sum.schedulers },
-          { label: "All employees", value: sum.employees },
           { label: "Invites not yet accepted", value: sum.pendingInvites, tone: sum.pendingInvites ? "wait" : undefined },
         ]} />
         {sum.unassignedSchedulers > 0 && (
@@ -58,7 +68,7 @@ export default async function Dashboard() {
             </ol>
           </section>
         )}
-        <p className="mt-8 text-sm text-muted">Calendars and appointment counts will appear here in the next release.</p>
+        <p className="mt-8"><Link href="/app/schedule" className="btn btn-quiet">Open today&rsquo;s schedule</Link></p>
       </>
     );
   }
@@ -67,7 +77,9 @@ export default async function Dashboard() {
     const docs = await myAssignedDoctors(s.ctx);
     return (
       <>
-        <PageHeader title={greeting} intro="You book appointments for these doctors." />
+        <PageHeader title={greeting} intro="You book appointments for these doctors."
+          actions={<Link href="/app/schedule" className="btn btn-primary">Open schedule</Link>} />
+        {counts && <div className="mb-6"><Figures items={apptFigures} /></div>}
         {docs.length === 0
           ? <p className="text-ink-soft">No doctors are assigned to you yet. Ask your clinic administrator to assign you.</p>
           : <ul className="divide-y divide-line rounded-lg border border-line bg-white">
@@ -77,7 +89,6 @@ export default async function Dashboard() {
                 </li>
               ))}
             </ul>}
-        <p className="mt-8 text-sm text-muted">Their calendars and booking will appear here in the next release.</p>
       </>
     );
   }
@@ -86,7 +97,8 @@ export default async function Dashboard() {
     const sch = await mySchedulers(s.ctx);
     return (
       <>
-        <PageHeader title={greeting} intro="Your appointment calendar will appear here in the next release." />
+        <PageHeader title={greeting} actions={<Link href="/app/schedule" className="btn btn-primary">Open my schedule</Link>} />
+        {counts && <div className="mb-8"><Figures items={apptFigures} /></div>}
         <h2>Who books for you</h2>
         {sch.length === 0
           ? <p className="mt-2 text-ink-soft">No schedulers are assigned to you yet.</p>

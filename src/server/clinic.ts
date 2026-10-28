@@ -106,7 +106,12 @@ export async function clinicSummary(ctx: Ctx) {
         join membership_roles r on r.membership_id = m.id and r.role_key = 'scheduler'
        where m.status <> 'deactivated'
          and not exists (select 1 from scheduler_doctor_assignments a where a.scheduler_membership_id = m.id)`)).rows[0].n;
-    return { employees: r.employees, doctors: r.doctors, schedulers: r.schedulers,
+    const noHours = (await tx.query(`
+      select count(*)::int n from clinic_memberships m
+        join membership_roles r on r.membership_id = m.id and r.role_key = 'doctor'
+       where m.status <> 'deactivated'
+         and not exists (select 1 from doctor_working_hours w where w.doctor_membership_id = m.id)`)).rows[0].n;
+    return { hoursSet: r.doctors > 0 && noHours === 0, employees: r.employees, doctors: r.doctors, schedulers: r.schedulers,
              pendingInvites: r.pending_invites, deactivated: r.deactivated, unassignedSchedulers: unassigned };
   });
 }

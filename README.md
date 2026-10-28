@@ -1,7 +1,7 @@
 # ClinicFlow — Patient Appointment Scheduling SaaS
 
-Phases 1 and 2 of the build plan in the *Patient Scheduling SaaS — Phase 1 Design Package*:
-foundation (auth, tenancy, audit) plus clinic and people management.
+Phases 1–3 of the build plan in the *Patient Scheduling SaaS — Phase 1 Design Package*:
+foundation (auth, tenancy, audit), clinic and people management, and availability and booking.
 
 | Area | Status |
 | --- | --- |
@@ -13,8 +13,12 @@ foundation (auth, tenancy, audit) plus clinic and people management.
 | Clinic profile, time zone and scheduling policies | Done |
 | Super Admin: dashboard, clinic directory, clinic detail, suspend/deactivate/reactivate, admin access link, platform users, audit log | Done |
 | Tenant isolation (app + Postgres Row-Level Security) and append-only audit log | Done |
-| Calendars, availability, appointments, patients | Phase 3 |
-| Calendar views and live dashboards | Phase 4 |
+| Working hours (split shifts), leave, blocked time, clinic holidays, visit types | Done (Phase 3) |
+| Patients: search by name/phone/birth date, duplicate warning, minimum-necessary contact visibility | Done (Phase 3) |
+| Appointments: book, edit, confirm, check in, start, complete, no-show, cancel, reschedule, admin correction, permitted hard delete | Done (Phase 3) |
+| Conflict-safe booking (database exclusion constraint), outside-hours confirmation, deliberate double-booking with reason | Done (Phase 3) |
+| Day schedule per doctor with open times and a booking panel; today's counts on dashboards | Done (Phase 3) |
+| Week, month and agenda calendar views; clinic-wide calendar; live dashboards | Phase 4 |
 | Reports, export, notifications, load and penetration tests | Phase 5 |
 
 ## Stack
@@ -41,7 +45,7 @@ cp .env.example .env.local      # then set the two database URLs
 # 3. Install, migrate, seed demo data (development only)
 npm install
 npm run db:migrate
-npm run db:seed-demo            # prints demo logins; password Demo-Password-1
+npm run db:seed-demo            # demo clinic, staff, hours, patients, appointments; password Demo-Password-1
 
 # 4. Start
 npm run dev                     # http://localhost:3000 — emails appear at /dev/mail
@@ -56,15 +60,16 @@ npm run create-super-admin -- you@yourcompany.com First Last
 ## Tests
 
 ```bash
-npm test          # 162 tests, rebuilds clinicflow_test from scratch each run
+npm test          # 274 tests, rebuilds clinicflow_test from scratch each run
 npm run typecheck
 ```
 
 | Suite | What it proves |
 | --- | --- |
-| `permissions.test.ts` | Every implemented row of the role-permission matrix × all 5 actors: allowed → 2xx, otherwise 403. Fails if a Phase 1–2 permission has no test, or if the database matrix drifts from the code. |
-| `tenancy.test.ts` | Clinic A gets **404** (not 403) for every Clinic B id on every API route. Fails if a new route with an id is added without a case. |
-| `rls.test.ts` | Postgres itself refuses cross-clinic reads/writes with no WHERE clause; the app role cannot grant Super Admin, change emails, or edit/delete audit rows. |
+| `permissions.test.ts` | Every implemented row of the role-permission matrix (Phases 1–3) × all 5 actors: allowed → 2xx, otherwise 403. Fails if an implemented permission has no test, or if the database matrix drifts from the code. |
+| `scheduling.test.ts` | **50 simultaneous bookings for one slot → exactly 1 succeeds** (Phase 3 gate); back-to-back vs overlapping; lunch, leave, holidays; daylight-saving and Asia/Kolkata conversions; scheduler/doctor scope; every status transition for every role; reschedule history; stale-edit protection; duplicate patients; contact visibility. |
+| `tenancy.test.ts` | Clinic A gets **404** (not 403) for every Clinic B id on every API route — staff, hours, leave, holidays, visit types, patients, appointments. Fails if a new route with an id is added without a case. |
+| `rls.test.ts` | Postgres itself refuses cross-clinic reads/writes with no WHERE clause; the app role cannot grant Super Admin, change emails, edit/delete audit or appointment history, or move an appointment in place; Super Admin reads no patient or appointment rows. |
 | `auth.test.ts` | Registration, single-use and expiring links, lockout, idle expiry, CSRF, reset/change password, invitations, deactivation, TOTP. |
 | `platform.test.ts` | Suspending a clinic signs everyone out and blocks sign-in; directory filters; admin access link. |
 
@@ -76,7 +81,18 @@ npm run typecheck
    returns only that clinic's rows. The app connects as `clinicflow_app`, which has no `BYPASSRLS` and column-level grants
    that exclude `is_super_admin` and `email`.
 3. **Super Admin** has no clinic context: it can read staff counts and statuses but has no write path into any clinic's
-   staff tables, and (from Phase 3) no read path into patients or appointments.
+   staff tables and no read path into patients or appointments — only per-clinic counts through one
+   `security definer` function.
+4. **Inside a clinic**, a doctor sees only their own calendar and a scheduler only their assigned doctors'
+   (`src/server/scope.ts`). Another doctor's appointment id returns 404.
+
+## How double-booking is prevented
+
+`appointments` carries a Postgres exclusion constraint: no two active bookings (scheduled, confirmed, checked in,
+in progress, completed) for the same doctor may have overlapping `[start, end)` ranges. Back-to-back bookings are
+allowed. The app checks first to give a friendly message, but the constraint is what holds under concurrency: the
+losing request gets a 409 with the next open times. Cancelled, no-show and rescheduled bookings free their slot.
+A deliberate double-booking needs a reason, the clinic setting, and an admin or the doctor themself.
 
 ## Security notes
 
@@ -127,13 +143,27 @@ Restore into a scratch instance every quarter and run `npm test` against it with
 - **TOTP is implemented in-house** (`src/server/totp.ts`, RFC 6238) to avoid a dependency with an unstable API.
 - **Terms and Privacy pages are placeholders** marked as drafts; replace with counsel-reviewed text and the BAA.
 
+Phase 3:
+
+- **Patient contact details, minimum necessary.** Anyone who books can *find* a patient (name, birth date, last four
+  phone digits) to avoid duplicates. Full phone and email are shown to the Clinic Admin, the person who created the
+  record, and staff whose doctors have an appointment with the patient. Opening a patient record is audited.
+- **Phone is required, date of birth optional** (assumption A5; open question still with you).
+- **Moving an appointment is always a reschedule**: the original is kept as Rescheduled and linked to the new one.
+  The database does not allow changing an appointment's time, doctor or patient in place.
+- **Leave and blocks don't cancel existing bookings**; the app tells you how many overlap so staff can call patients.
+- **Bookings outside hours, on leave or on a holiday** are allowed only after an explicit "Book anyway".
+- **Times in the past** (more than 10 minutes ago) can't be booked.
+- **Working hours repeat weekly**; date-ranged schedules (e.g. a summer timetable) are not modelled yet.
+- **Patient notifications are not sent yet** — waiting on your answer about email, SMS or WhatsApp.
+
 ## Layout
 
 ```
-db/migrations/        SQL migrations (001 schema + RLS, 002 column grants)
-scripts/              migrate, seed-demo, create-super-admin
-src/lib/              permission matrix, validation schemas, audit labels
-src/server/           services (auth, staff, clinic, platform, profile), db/tx context, http wrapper
+db/migrations/        SQL migrations (001 schema + RLS, 002 column grants, 003 scheduling)
+scripts/              migrate, seed-demo, seed-demo-schedule, create-super-admin
+src/lib/              permission matrix, status machine, validation schemas, dates, audit labels
+src/server/           services (auth, staff, clinic, platform, profile, availability, patients, appointments, scope), db/tx, http
 src/app/api/          thin route handlers
 src/app/(public)/     landing, features, auth pages
 src/app/app/          clinic pages (admin, doctor, scheduler, staff)

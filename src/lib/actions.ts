@@ -12,5 +12,12 @@ const ACTION_TEXT: Record<string, string> = {
   "clinic.activated": "Clinic activated", "clinic.suspended": "Clinic suspended", "clinic.inactive": "Clinic deactivated",
   "clinic.reactivated": "Clinic reactivated", "platform.admin_access_link_sent": "Sent an admin access link",
   "platform.super_admin_created": "Super Admin created",
+  "appointment.created": "Booked an appointment", "appointment.edited": "Edited an appointment",
+  "appointment.status_changed": "Changed an appointment's status", "appointment.status_corrected": "Corrected an appointment's status",
+  "appointment.rescheduled": "Rescheduled an appointment", "appointment.deleted": "Deleted an appointment",
+  "patient.created": "Added a patient", "patient.updated": "Edited a patient", "patient.viewed": "Opened a patient record",
+  "availability.hours_set": "Set working hours", "availability.block_added": "Added leave or blocked time",
+  "availability.block_removed": "Removed leave or blocked time", "clinic.holiday_added": "Added a clinic holiday",
+  "clinic.holiday_removed": "Removed a clinic holiday", "clinic.type_added": "Added a visit type", "clinic.type_updated": "Edited a visit type",
 };
 export const describeAction = (a: string) => ACTION_TEXT[a] ?? a;

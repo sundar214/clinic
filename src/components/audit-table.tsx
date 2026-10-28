@@ -11,6 +11,9 @@ function detail(m?: Record<string, unknown>) {
   if (typeof m.role === "string") parts.push(`role: ${m.role}`);
   if (Array.isArray(m.added) || Array.isArray(m.removed)) parts.push(`${(m.added as unknown[] ?? []).length} added, ${(m.removed as unknown[] ?? []).length} removed`);
   if (typeof m.clinicName === "string") parts.push(m.clinicName);
+  if (typeof m.from === "string" && typeof m.to === "string" && m.from !== m.to) parts.push(`${m.from.replaceAll("_", " ")} → ${m.to.replaceAll("_", " ")}`);
+  if (m.override === true) parts.push("double-booked");
+  if (m.outsideHours === true) parts.push("outside hours");
   return parts.join(" · ");
 }
 

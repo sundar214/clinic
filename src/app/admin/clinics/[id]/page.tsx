@@ -25,6 +25,7 @@ export default async function ClinicDetail({ params }: { params: Promise<{ id: s
         actions={<ClinicStatus id={c.id} name={c.name} status={c.status} />} />
       <Figures items={[
         { label: "Doctors", value: c.doctors }, { label: "Schedulers", value: c.schedulers }, { label: "All staff", value: c.employees },
+        { label: "Appointments", value: c.appointments }, { label: "Upcoming", value: c.upcomingAppointments },
       ]} />
       <div className="mt-10 grid gap-10 lg:grid-cols-2">
         <section>

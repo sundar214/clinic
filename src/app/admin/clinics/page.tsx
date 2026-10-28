@@ -36,7 +36,7 @@ export default async function Clinics({ searchParams }: { searchParams: Promise<
       {rows.length === 0 ? <p className="rounded-lg border border-dashed border-line px-4 py-8 text-center text-ink-soft">{filtered ? "No clinics match these filters." : "No clinics have registered yet."}</p> : (
         <div className="overflow-x-auto rounded-lg border border-line bg-white">
           <table className="table">
-            <thead><tr><th>Clinic</th><th>Registered</th><th className="text-right">Doctors</th><th className="text-right">Schedulers</th><th className="hidden text-right md:table-cell">All staff</th><th>Status</th></tr></thead>
+            <thead><tr><th>Clinic</th><th>Registered</th><th className="text-right">Doctors</th><th className="text-right">Schedulers</th><th className="hidden text-right md:table-cell">All staff</th><th className="hidden text-right md:table-cell">Appointments</th><th>Status</th></tr></thead>
             <tbody>
               {rows.map((c) => (
                 <tr key={c.id}>
@@ -45,6 +45,7 @@ export default async function Clinics({ searchParams }: { searchParams: Promise<
                   <td className="text-right">{c.doctors}</td>
                   <td className="text-right">{c.schedulers}</td>
                   <td className="hidden text-right md:table-cell">{c.employees}</td>
+                  <td className="hidden text-right md:table-cell">{c.appointments}{c.upcoming ? <span className="block text-xs text-muted">{c.upcoming} upcoming</span> : null}</td>
                   <td><StatusBadge status={c.status} /></td>
                 </tr>
               ))}

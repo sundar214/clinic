@@ -34,6 +34,7 @@ export default async function AdminHome() {
         { label: "Inactive or suspended", value: sum.inactiveOrSuspended },
         { label: "Doctors", value: sum.doctors },
         { label: "Schedulers", value: sum.schedulers },
+        { label: "Appointments", value: sum.totalAppointments },
       ]} />
       <section className="mt-10">
         <h2>New clinics per month</h2>

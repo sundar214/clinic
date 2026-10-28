@@ -18,6 +18,9 @@ function navFor(s: SessionInfo): NavItem[] {
   }
   const a = s.ctx.actors;
   const items: NavItem[] = [{ href: "/app", label: "Dashboard" }];
+  if (can(a, "calendar.view")) items.push({ href: "/app/schedule", label: "Schedule" });
+  if (can(a, "patient.manage")) items.push({ href: "/app/patients", label: "Patients" });
+  if (can(a, "availability.manage")) items.push({ href: "/app/availability", label: "Working hours" });
   if (can(a, "staff.view")) items.push({ href: "/app/employees", label: "Employees" });
   if (can(a, "clinic.profile.manage")) items.push({ href: "/app/clinic", label: "Clinic settings" });
   if (can(a, "clinic.audit.view")) items.push({ href: "/app/audit", label: "Audit log" });
