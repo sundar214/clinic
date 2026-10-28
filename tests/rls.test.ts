@@ -88,6 +88,34 @@ describe("row-level security", () => {
     }, { superAdmin: true });
   });
 
+  it("Super Admin cannot read a single patient or appointment, only counts", async () => {
+    const pid = (await (await import("./helpers")).addPatient(A.admin)).id;
+    void pid;
+    await asClinic(null, async (q) => {
+      expect(await q("select * from patients")).toEqual([]);
+      expect(await q("select * from appointments")).toEqual([]);
+      expect(await q("select * from appointment_events")).toEqual([]);
+      expect(Array.isArray(await q("select * from platform_appointment_counts()"))).toBe(true);
+    }, { superAdmin: true });
+  });
+
+  it("only a Super Admin may call the appointment count function", async () => {
+    await expect(asClinic(A.clinicId, (q) => q("select * from platform_appointment_counts()"))).rejects.toThrow(/Super Admin only/);
+  });
+
+  it("appointment time, doctor and patient can't be updated in place (moves are reschedules)", async () => {
+    await expect(asClinic(A.clinicId, (q) => q("update appointments set starts_at = now()"))).rejects.toThrow(/permission denied/);
+    await expect(asClinic(A.clinicId, (q) => q("update appointments set patient_id = null"))).rejects.toThrow(/permission denied/);
+    await expect(asClinic(A.clinicId, (q) => q("delete from appointment_events"))).rejects.toThrow(/permission denied/);
+  });
+
+  it("an appointment can't reference another clinic's patient, even for the owner role", async () => {
+    const pb = (await (await import("./helpers")).addPatient(B.admin)).id;
+    await expect(owner.query(
+      "insert into appointments (clinic_id, doctor_membership_id, patient_id, starts_at, ends_at) values ($1,$2,$3, now() + interval '1 day', now() + interval '1 day 30 minutes')",
+      [A.clinicId, A.doc1.id, pb])).rejects.toThrow(/foreign key/);
+  });
+
   it("cross-clinic scheduler assignment is impossible even for the owner role", async () => {
     await expect(owner.query(
       "insert into scheduler_doctor_assignments (clinic_id, scheduler_membership_id, doctor_membership_id) values ($1,$2,$3)",

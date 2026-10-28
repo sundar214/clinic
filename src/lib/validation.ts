@@ -117,3 +117,90 @@ export const clinicStatusSchema = z.object({
   reason: z.string().trim().max(500).optional(),
 }).refine((v) => v.status === "active" || (v.reason && v.reason.length >= 3),
   { message: "Give a reason when suspending or deactivating", path: ["reason"] });
+
+// ------------------------------------------------------------- Phase 3
+const hhmm = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, "Use HH:MM (24-hour)");
+const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Use YYYY-MM-DD").refine((d) => !Number.isNaN(Date.parse(`${d}T00:00:00Z`)), "Not a real date");
+const localDateTime = z.string().regex(/^\d{4}-\d{2}-\d{2}T([01]\d|2[0-3]):[0-5]\d$/, "Use YYYY-MM-DDTHH:MM");
+const longText = (max: number) => z.string().trim().max(max, `At most ${max} characters`).optional().transform((v) => (v ? v : null));
+export const uuid = z.string().uuid();
+
+export const weeklyHoursSchema = z.object({
+  hours: z.array(z.object({ weekday: z.number().int().min(0).max(6), start: hhmm, end: hhmm }))
+    .max(50)
+    .refine((rows) => rows.every((r) => r.end > r.start), "Each shift must end after it starts"),
+});
+
+export const blockSchema = z.object({
+  kind: z.enum(["leave", "block"]),
+  startsAt: localDateTime,
+  endsAt: localDateTime,
+  note: longText(200),
+}).refine((v) => v.endsAt > v.startsAt, { message: "Must end after it starts", path: ["endsAt"] });
+
+export const holidaySchema = z.object({ date: isoDate, name: trimmed(80) });
+
+export const appointmentTypeSchema = z.object({
+  name: trimmed(80),
+  defaultMinutes: z.number().int().min(5).max(480),
+  color: z.string().regex(/^#[0-9a-fA-F]{6}$/).optional(),
+});
+export const appointmentTypeUpdateSchema = appointmentTypeSchema.partial().extend({ archived: z.boolean().optional() });
+
+export const patientSchema = z.object({
+  firstName: trimmed(100),
+  lastName: trimmed(100),
+  phone,
+  email: z.string().trim().toLowerCase().email("Enter a valid email address").max(254).optional().or(z.literal("")).transform((v) => (v ? v : null)),
+  dateOfBirth: isoDate.optional().or(z.literal("")).transform((v) => (v ? v : null))
+    .refine((v) => !v || v <= new Date().toISOString().slice(0, 10), "Can't be in the future"),
+  confirmDuplicate: z.boolean().optional(),
+});
+export const patientUpdateSchema = patientSchema.omit({ confirmDuplicate: true }).partial();
+
+export const slotQuerySchema = z.object({ doctorId: uuid, date: isoDate, minutes: z.coerce.number().int().min(5).max(480).optional() });
+
+export const createAppointmentSchema = z.object({
+  doctorId: uuid,
+  patientId: uuid,
+  typeId: uuid.optional(),
+  date: isoDate,
+  startTime: hhmm,
+  durationMinutes: z.number().int().min(5).max(480).optional(),
+  reason: longText(500),
+  internalNotes: longText(2000),
+  acknowledgeOutsideHours: z.boolean().optional(),
+  overrideReason: z.string().trim().min(3, "Give a reason for double-booking").max(500).optional(),
+});
+
+export const updateAppointmentSchema = z.object({
+  version: z.number().int().min(1),
+  typeId: uuid.nullable().optional(),
+  reason: longText(500),
+  internalNotes: longText(2000),
+});
+
+export const statusChangeSchema = z.object({
+  version: z.number().int().min(1),
+  status: z.enum(["scheduled", "confirmed", "checked_in", "in_progress", "completed", "cancelled", "no_show"]),
+  reason: z.string().trim().max(500).optional(),
+});
+
+export const rescheduleSchema = z.object({
+  version: z.number().int().min(1),
+  date: isoDate,
+  startTime: hhmm,
+  durationMinutes: z.number().int().min(5).max(480).optional(),
+  doctorId: uuid.optional(),
+  acknowledgeOutsideHours: z.boolean().optional(),
+  overrideReason: z.string().trim().min(3).max(500).optional(),
+});
+
+export const appointmentQuerySchema = z.object({
+  from: isoDate,
+  to: isoDate,
+  doctorId: uuid.optional(),
+  status: z.string().optional(),
+  patientId: uuid.optional(),
+}).refine((v) => v.to >= v.from, { message: "End date must be on or after start date", path: ["to"] })
+  .refine((v) => (Date.parse(v.to) - Date.parse(v.from)) / 864e5 <= 92, { message: "Pick at most 3 months", path: ["to"] });

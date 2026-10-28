@@ -10,12 +10,13 @@ process.env.APP_URL = "http://localhost:3000";
 process.env.MAIL_MODE = "outbox";
 
 export const owner = new pg.Pool({ connectionString: OWNER_URL, max: 3 });
-export const app = new pg.Pool({ connectionString: APP_URL, max: 5 });
+export const app = new pg.Pool({ connectionString: APP_URL, max: 20 });
 setPool(app);
 
 export async function resetDb() {
   resetRateLimits();
-  await owner.query(`truncate audit_logs, mail_outbox, sessions, auth_tokens, scheduler_doctor_assignments,
+  await owner.query(`truncate appointment_events, appointments, patients, doctor_blocked_time, doctor_working_hours,
+    clinic_holidays, appointment_types, audit_logs, mail_outbox, sessions, auth_tokens, scheduler_doctor_assignments,
     doctor_profiles, membership_roles, clinic_settings, clinic_memberships, users, clinics restart identity cascade`);
 }
 
@@ -125,4 +126,34 @@ export async function createSuperAdmin(email = "root@platform.test") {
   const a = await call(accept.POST, { body: { token, password: PASSWORD, acceptTerms: true } });
   if (a.status !== 200) throw new Error(JSON.stringify(a.data));
   return { id, email, cookie: await login(email) };
+}
+
+// ------------------------------------------------------- scheduling helpers
+import * as hours from "@/app/api/doctors/[id]/hours/route";
+import * as patients from "@/app/api/patients/route";
+import * as appts from "@/app/api/appointments/route";
+
+export const ALL_WEEK = [0, 1, 2, 3, 4, 5, 6].map((weekday) => ({ weekday, start: "08:00", end: "18:00" }));
+
+export async function setHours(cookie: string, doctorId: string, h = ALL_WEEK) {
+  const r = await call(hours.PUT, { method: "PUT", cookie, params: { id: doctorId }, body: { hours: h } });
+  if (r.status !== 200) throw new Error(`hours: ${JSON.stringify(r.data)}`);
+}
+
+/** A clinic-local date n days from today (YYYY-MM-DD). */
+export function dayFromNow(n: number) {
+  return new Date(Date.now() + n * 864e5).toISOString().slice(0, 10);
+}
+
+let pCount = 0;
+export async function addPatient(cookie: string, extra: Record<string, unknown> = {}) {
+  pCount++;
+  const r = await call(patients.POST, { cookie, body: { firstName: "Pat", lastName: `Ient${pCount}`,
+    phone: `+1 555 01${String(pCount).padStart(2, "0")}`, ...extra } });
+  if (r.status !== 201) throw new Error(`patient: ${JSON.stringify(r.data)}`);
+  return r.data as { id: string };
+}
+
+export async function book(cookie: string, body: Record<string, unknown>) {
+  return call(appts.POST, { cookie, body });
 }

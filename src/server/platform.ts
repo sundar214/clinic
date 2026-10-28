@@ -35,9 +35,10 @@ export async function platformSummary(ctx: Ctx) {
       select to_char(date_trunc('month', registered_at), 'YYYY-MM') as month, count(*)::int as n
         from clinics where registered_at > now() - interval '12 months'
        group by 1 order by 1`)).rows as { month: string; n: number }[];
+    const appts = (await tx.query("select coalesce(sum(total),0)::int total from platform_appointment_counts()")).rows[0].total as number;
     return { totalClinics: c.total, activeClinics: c.active, pendingClinics: c.pending,
              inactiveOrSuspended: c.inactive_or_suspended, doctors: s.doctors, schedulers: s.schedulers,
-             totalAppointments: null as number | null, // Phase 3
+             totalAppointments: appts,
              registrationsByMonth: trend };
   });
 }
@@ -52,12 +53,14 @@ export async function listClinics(ctx: Ctx, f: { q?: string; status?: string; fr
     if (f.from && /^\d{4}-\d{2}-\d{2}$/.test(f.from)) { args.push(f.from); where.push(`c.registered_at >= $${args.length}::date`); }
     if (f.to && /^\d{4}-\d{2}-\d{2}$/.test(f.to)) { args.push(f.to); where.push(`c.registered_at < $${args.length}::date + 1`); }
     const { rows } = await tx.query(
-      `select c.id, c.name, c.email, c.status, c.registered_at, c.time_zone, ${COUNTS}
-         from clinics c ${where.length ? "where " + where.join(" and ") : ""}
+      `select c.id, c.name, c.email, c.status, c.registered_at, c.time_zone, ${COUNTS},
+              coalesce(pc.total, 0)::int appointments, coalesce(pc.upcoming, 0)::int upcoming
+         from clinics c left join platform_appointment_counts() pc on pc.clinic_id = c.id
+         ${where.length ? "where " + where.join(" and ") : ""}
         order by c.registered_at desc limit 500`, args);
     return rows.map((r) => ({ id: r.id, name: r.name, email: r.email, status: r.status, timeZone: r.time_zone,
       registeredAt: new Date(r.registered_at).toISOString(), doctors: r.doctors, schedulers: r.schedulers,
-      employees: r.employees }));
+      employees: r.employees, appointments: r.appointments as number, upcoming: r.upcoming as number }));
   });
 }
 
@@ -65,7 +68,8 @@ export async function getClinicDetail(ctx: Ctx, id: string) {
   requirePerm(ctx, "platform.dashboard.view");
   if (!z.string().uuid().safeParse(id).success) throw notFound("Clinic");
   return withTx(ctx, async (tx) => {
-    const c = (await tx.query(`select c.*, ${COUNTS} from clinics c where c.id = $1`, [id])).rows[0];
+    const c = (await tx.query(`select c.*, ${COUNTS}, coalesce(pc.total, 0)::int appointments, coalesce(pc.upcoming, 0)::int upcoming
+      from clinics c left join platform_appointment_counts() pc on pc.clinic_id = c.id where c.id = $1`, [id])).rows[0];
     if (!c) throw notFound("Clinic");
     const admins = (await tx.query(`
       select u.id user_id, u.first_name || ' ' || u.last_name name, u.email, m.status
@@ -81,6 +85,7 @@ export async function getClinicDetail(ctx: Ctx, id: string) {
       status: c.status, statusReason: c.status_reason, registeredAt: new Date(c.registered_at).toISOString(),
       activatedAt: c.activated_at ? new Date(c.activated_at).toISOString() : null,
       doctors: c.doctors, schedulers: c.schedulers, employees: c.employees,
+      appointments: c.appointments as number, upcomingAppointments: c.upcoming as number,
       admins: admins.map((a) => ({ userId: a.user_id, name: a.name, email: a.email, status: a.status })),
       activity: activity.map((a) => ({ id: String(a.id), action: a.action, at: new Date(a.at).toISOString(),
         actor: a.actor ?? "System", metadata: a.metadata })),
