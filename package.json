@@ -15,16 +15,6 @@
   "dependencies": {
     "@fontsource/atkinson-hyperlegible-next": "^5.3.0",
     "@node-rs/argon2": "^2.2.2",
-    "next": "^15.5.28",
-    "nodemailer": "^10.2.1",
-    "pg": "^8.23.1",
-    "qrcode": "^1.5.4",
-    "react": "^19.3.1",
-    "react-dom": "^19.3.1",
-    "server-only": "^0.0.1",
-    "zod": "^4.6.7"
-  },
-  "devDependencies": {
     "@tailwindcss/postcss": "^4.3.3",
     "@types/node": "^26.6.5",
     "@types/nodemailer": "^8.0.2",
@@ -32,10 +22,23 @@
     "@types/qrcode": "^1.5.6",
     "@types/react": "^19.3.0",
     "@types/react-dom": "^19.3.0",
+    "next": "^15.5.28",
+    "nodemailer": "^10.2.1",
+    "pg": "^8.23.1",
     "postcss": "^8.5.32",
+    "qrcode": "^1.5.4",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "server-only": "^0.0.1",
     "tailwindcss": "^4.3.3",
     "tsx": "^4.23.15",
     "typescript": "5.9",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
     "vitest": "^5.0.5"
+  },
+  "engines": {
+    "node": ">=20.0.0"
   }
 }
