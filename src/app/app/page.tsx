@@ -53,10 +53,10 @@ export default async function Dashboard() {
         {!setupDone && (
           <section className="mt-8 max-w-xl">
             <h2>Set up your clinic</h2>
-            <ol className="mt-3 divide-y divide-line rounded-lg border border-line bg-white">
+            <ol className="mt-4 divide-y divide-line overflow-hidden rounded-2xl border border-line bg-white shadow-[0_1px_3px_rgb(0,0,0,0.07)]">
               {steps.map((st, i) => (
-                <li key={st.label} className="flex items-center gap-3 px-4 py-3">
-                  <span aria-hidden className={`grid size-6 place-items-center rounded-full text-xs font-bold ${st.done ? "bg-ok text-white" : "border border-line text-muted"}`}>
+                <li key={st.label} className="flex items-center gap-3 px-5 py-3.5">
+                  <span aria-hidden className={`grid size-7 shrink-0 place-items-center rounded-full text-xs font-bold ${st.done ? "bg-ok text-white" : "border-2 border-line text-muted"}`}>
                     {st.done ? "✓" : i + 1}
                   </span>
                   {st.done || !st.href

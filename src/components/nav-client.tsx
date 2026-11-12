@@ -7,13 +7,13 @@ export function NavLinks({ items }: { items: NavItem[] }) {
   const path = usePathname();
   return (
     <nav aria-label="Sections">
-      <ul className="grid gap-0.5">
+      <ul className="grid gap-1">
         {items.map((i) => {
           const active = i.href === path || (i.href !== "/app" && i.href !== "/admin" && path.startsWith(i.href));
           return (
             <li key={i.href}>
               <Link href={i.href} aria-current={active ? "page" : undefined}
-                className={`block rounded-md px-2 py-2 text-[0.95rem] ${active ? "bg-white/15 font-semibold" : "text-white/85 hover:bg-white/10 hover:text-white"}`}>
+                className={`block rounded-xl px-3 py-2.5 text-[0.93rem] font-medium transition-colors ${active ? "bg-white/15 text-white font-semibold" : "text-white/75 hover:bg-white/10 hover:text-white"}`}>
                 {i.label}
               </Link>
             </li>

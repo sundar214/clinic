@@ -3,24 +3,25 @@
 @import "@fontsource/atkinson-hyperlegible-next/600.css";
 @import "@fontsource/atkinson-hyperlegible-next/700.css";
 
-/* ClinicFlow tokens: an appointment-book palette — deep ink teal for structure,
-   a working teal for actions, marigold only for things waiting on someone. */
+/* ClinicFlow tokens — modern & airy refresh */
 @theme {
   --font-sans: "Atkinson Hyperlegible Next", ui-sans-serif, system-ui, sans-serif;
   --color-ink: #0f3d44;
   --color-ink-soft: #3c5a5f;
-  --color-paper: #fafbfb;
-  --color-mist: #edf2f1;
-  --color-line: #d3dedc;
+  --color-paper: #f4f7f7;
+  --color-mist: #e8f0ef;
+  --color-line: #cddbd9;
   --color-action: #0e7c74;
   --color-action-strong: #0a5f59;
   --color-wait: #9a6a06;
-  --color-wait-bg: #fbf1d9;
+  --color-wait-bg: #fdf3dc;
   --color-ok: #2f6f31;
-  --color-ok-bg: #e3f1e3;
+  --color-ok-bg: #e5f3e5;
   --color-danger: #b42318;
-  --color-danger-bg: #fbe7e5;
+  --color-danger-bg: #fce8e6;
   --color-muted: #5d7377;
+  --shadow-card: 0 1px 3px 0 rgb(0 0 0 / 0.07), 0 1px 2px -1px rgb(0 0 0 / 0.05);
+  --shadow-card-md: 0 4px 12px 0 rgb(0 0 0 / 0.08), 0 1px 3px -1px rgb(0 0 0 / 0.06);
 }
 
 @layer base {
@@ -30,49 +31,117 @@ body {
   color: var(--color-ink);
   font-family: var(--font-sans);
   font-size: 15px;
-  line-height: 1.5;
+  line-height: 1.6;
   font-variant-numeric: tabular-nums;
 }
-h1 { font-size: 1.6rem; line-height: 1.2; font-weight: 700; letter-spacing: -0.01em; }
-h2 { font-size: 1.15rem; line-height: 1.3; font-weight: 700; }
+h1 { font-size: 1.7rem; line-height: 1.2; font-weight: 700; letter-spacing: -0.02em; }
+h2 { font-size: 1.15rem; line-height: 1.3; font-weight: 700; letter-spacing: -0.01em; }
 h3 { font-size: 1rem; font-weight: 600; }
 
-:focus-visible { outline: 3px solid var(--color-action); outline-offset: 2px; border-radius: 4px; }
-
+:focus-visible { outline: 2px solid var(--color-action); outline-offset: 3px; border-radius: 6px; }
 }
 
 @layer components {
-.field { display: grid; gap: 0.3rem; }
-.field label { font-weight: 600; font-size: 0.9rem; }
+
+/* ── Fields ────────────────────────────────────────────── */
+.field { display: grid; gap: 0.4rem; }
+.field label { font-weight: 600; font-size: 0.88rem; letter-spacing: 0.01em; }
 .field .hint { font-size: 0.82rem; color: var(--color-muted); }
-.field .err { font-size: 0.82rem; color: var(--color-danger); }
+.field .err  { font-size: 0.82rem; color: var(--color-danger); }
+
+/* ── Inputs ─────────────────────────────────────────────── */
 .input {
-  width: 100%; padding: 0.55rem 0.7rem; border: 1px solid var(--color-line); border-radius: 6px;
-  background: white; color: var(--color-ink); font: inherit;
+  width: 100%;
+  padding: 0.6rem 0.85rem;
+  border: 1.5px solid var(--color-line);
+  border-radius: 10px;
+  background: white;
+  color: var(--color-ink);
+  font: inherit;
+  transition: border-color 0.15s, box-shadow 0.15s;
 }
-.input:focus { border-color: var(--color-action); outline: 2px solid color-mix(in srgb, var(--color-action) 30%, transparent); outline-offset: 0; }
+.input:focus {
+  border-color: var(--color-action);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-action) 18%, transparent);
+  outline: none;
+}
 .input[aria-invalid="true"] { border-color: var(--color-danger); }
 
+/* ── Buttons ────────────────────────────────────────────── */
 .btn {
-  display: inline-flex; align-items: center; justify-content: center; gap: 0.4rem;
-  padding: 0.55rem 1rem; border-radius: 6px; font-weight: 600; font-size: 0.92rem;
-  border: 1px solid transparent; cursor: pointer; white-space: nowrap; text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+  padding: 0.6rem 1.2rem;
+  border-radius: 10px;
+  font-weight: 600;
+  font-size: 0.92rem;
+  border: 1.5px solid transparent;
+  cursor: pointer;
+  white-space: nowrap;
+  text-decoration: none;
+  transition: background 0.15s, box-shadow 0.15s, opacity 0.15s;
 }
-.btn:disabled { opacity: 0.55; cursor: not-allowed; }
-.btn-primary { background: var(--color-action); color: white; }
-.btn-primary:hover:not(:disabled) { background: var(--color-action-strong); }
-.btn-quiet { background: white; color: var(--color-ink); border-color: var(--color-line); }
+.btn:disabled { opacity: 0.5; cursor: not-allowed; }
+
+.btn-primary {
+  background: var(--color-action);
+  color: white;
+  box-shadow: 0 1px 4px color-mix(in srgb, var(--color-action) 35%, transparent);
+}
+.btn-primary:hover:not(:disabled) {
+  background: var(--color-action-strong);
+  box-shadow: 0 2px 8px color-mix(in srgb, var(--color-action) 40%, transparent);
+}
+
+.btn-quiet {
+  background: white;
+  color: var(--color-ink);
+  border-color: var(--color-line);
+  box-shadow: var(--shadow-card);
+}
 .btn-quiet:hover:not(:disabled) { background: var(--color-mist); }
-.btn-danger { background: white; color: var(--color-danger); border-color: color-mix(in srgb, var(--color-danger) 40%, white); }
+
+.btn-danger {
+  background: white;
+  color: var(--color-danger);
+  border-color: color-mix(in srgb, var(--color-danger) 35%, white);
+}
 .btn-danger:hover:not(:disabled) { background: var(--color-danger-bg); }
 
-.link { color: var(--color-action); text-decoration: underline; text-underline-offset: 2px; }
+/* ── Links ──────────────────────────────────────────────── */
+.link { color: var(--color-action); text-decoration: underline; text-underline-offset: 3px; }
 .link:hover { color: var(--color-action-strong); }
 
+/* ── Tables ─────────────────────────────────────────────── */
 .table { width: 100%; border-collapse: collapse; font-size: 0.92rem; }
-.table th { text-align: left; font-weight: 600; color: var(--color-muted); padding: 0.55rem 0.75rem; border-bottom: 1px solid var(--color-line); }
-.table td { padding: 0.7rem 0.75rem; border-bottom: 1px solid var(--color-line); vertical-align: top; }
-.table tbody tr:hover { background: var(--color-mist); }
+.table th {
+  text-align: left;
+  font-weight: 600;
+  font-size: 0.82rem;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--color-muted);
+  padding: 0.65rem 1rem;
+  border-bottom: 1.5px solid var(--color-line);
+  background: var(--color-mist);
+}
+.table td {
+  padding: 0.85rem 1rem;
+  border-bottom: 1px solid var(--color-line);
+  vertical-align: top;
+}
+.table tbody tr:last-child td { border-bottom: none; }
+.table tbody tr:hover { background: color-mix(in srgb, var(--color-mist) 60%, white); }
+
+/* ── Card utility ───────────────────────────────────────── */
+.card {
+  background: white;
+  border: 1px solid var(--color-line);
+  border-radius: 14px;
+  box-shadow: var(--shadow-card);
+}
 
 }
 

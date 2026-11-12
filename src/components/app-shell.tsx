@@ -38,35 +38,37 @@ export function AppShell({ session, children }: { session: SessionInfo; children
   const profileHref = session.ctx.isSuperAdmin ? "/admin/profile" : "/app/profile";
 
   return (
-    <div className="min-h-screen md:grid md:grid-cols-[15rem_1fr]">
+    <div className="min-h-screen md:grid md:grid-cols-[17rem_1fr]">
       <aside className="bg-ink text-white md:sticky md:top-0 md:h-screen md:overflow-y-auto">
+        {/* Mobile nav */}
         <details className="group md:hidden">
-          <summary className="flex cursor-pointer list-none items-center justify-between px-4 py-3">
-            <span className="font-bold">ClinicFlow</span>
-            <span className="text-sm text-white/80">Menu</span>
+          <summary className="flex cursor-pointer list-none items-center justify-between px-5 py-4">
+            <span className="text-lg font-bold tracking-tight">ClinicFlow</span>
+            <span className="rounded-md bg-white/10 px-2 py-1 text-xs font-semibold text-white/80">Menu</span>
           </summary>
-          <div className="px-2 pb-3"><NavLinks items={items} /><SignOut /></div>
+          <div className="border-t border-white/10 px-3 pb-4 pt-2"><NavLinks items={items} /><SignOut /></div>
         </details>
-        <div className="hidden h-full flex-col px-3 py-5 md:flex">
-          <div className="px-2">
-            <p className="text-lg font-bold">ClinicFlow</p>
-            <p className="mt-1 text-sm leading-snug text-white/75">{place}</p>
+        {/* Desktop sidebar */}
+        <div className="hidden h-full flex-col px-4 py-6 md:flex">
+          <div className="px-2 pb-6">
+            <p className="text-xl font-bold tracking-tight">ClinicFlow</p>
+            <p className="mt-1.5 text-sm leading-snug text-white/60">{place}</p>
           </div>
-          <div className="mt-6 flex-1"><NavLinks items={items} /></div>
-          <div className="border-t border-white/15 px-2 pt-4 text-sm">
+          <div className="flex-1 overflow-y-auto"><NavLinks items={items} /></div>
+          <div className="mt-4 rounded-xl bg-white/5 px-3 py-3 text-sm">
             <p className="font-semibold">{who}</p>
-            <p className="text-white/70">{roles}</p>
+            <p className="mt-0.5 text-white/60">{roles}</p>
             <SignOut />
           </div>
         </div>
       </aside>
       <div className="min-w-0">
         {adminWithoutMfa && (
-          <div className="border-b border-wait/30 bg-wait-bg px-4 py-2 text-sm text-wait sm:px-8">
+          <div className="border-b border-wait/30 bg-wait-bg px-5 py-2.5 text-sm text-wait sm:px-10">
             Admin accounts should use two-step verification. <Link href={`${profileHref}#security`} className="font-semibold underline">Turn it on</Link>
           </div>
         )}
-        <main className="mx-auto max-w-6xl px-4 py-8 sm:px-8">{children}</main>
+        <main className="mx-auto max-w-6xl px-5 py-10 sm:px-10">{children}</main>
       </div>
     </div>
   );
@@ -74,10 +76,10 @@ export function AppShell({ session, children }: { session: SessionInfo; children
 
 export function PageHeader({ title, intro, actions }: { title: string; intro?: React.ReactNode; actions?: React.ReactNode }) {
   return (
-    <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
+    <div className="mb-8 flex flex-wrap items-end justify-between gap-4">
       <div>
         <h1>{title}</h1>
-        {intro && <p className="mt-1 max-w-[70ch] text-ink-soft">{intro}</p>}
+        {intro && <p className="mt-1.5 max-w-[70ch] text-ink-soft">{intro}</p>}
       </div>
       {actions && <div className="flex flex-wrap gap-2">{actions}</div>}
     </div>
@@ -87,11 +89,11 @@ export function PageHeader({ title, intro, actions }: { title: string; intro?: R
 /** A row of figures separated by rules — one strip, not a grid of cards. */
 export function Figures({ items }: { items: { label: string; value: React.ReactNode; tone?: "wait" }[] }) {
   return (
-    <dl className="grid grid-cols-2 overflow-hidden rounded-lg border border-line bg-white sm:grid-cols-[repeat(auto-fit,minmax(9rem,1fr))]">
+    <dl className="grid grid-cols-2 overflow-hidden rounded-2xl border border-line bg-white shadow-[0_1px_3px_rgb(0,0,0,0.07)] sm:grid-cols-[repeat(auto-fit,minmax(10rem,1fr))]">
       {items.map((i) => (
-        <div key={i.label} className="border-b border-line px-4 py-3 sm:border-r sm:border-b-0 sm:last:border-r-0">
-          <dt className="text-sm text-muted">{i.label}</dt>
-          <dd className={`mt-1 text-2xl font-bold ${i.tone === "wait" ? "text-wait" : ""}`}>{i.value}</dd>
+        <div key={i.label} className="border-b border-line px-5 py-4 sm:border-r sm:border-b-0 sm:last:border-r-0">
+          <dt className="text-xs font-semibold uppercase tracking-wide text-muted">{i.label}</dt>
+          <dd className={`mt-1.5 text-3xl font-bold ${i.tone === "wait" ? "text-wait" : ""}`}>{i.value}</dd>
         </div>
       ))}
     </dl>
