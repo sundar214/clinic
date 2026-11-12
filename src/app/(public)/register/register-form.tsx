@@ -1,20 +1,11 @@
 "use client";
 import Link from "next/link";
-import { useState } from "react";
-import { api, Field, FormError, formValues, Notice, useSubmit } from "@/components/form";
+import { useRouter } from "next/navigation";
+import { api, Field, FormError, formValues, useSubmit } from "@/components/form";
 
 export function RegisterForm() {
+  const router = useRouter();
   const { busy, error, run } = useSubmit();
-  const [sentTo, setSentTo] = useState<string | null>(null);
-
-  if (sentTo) {
-    return (
-      <div className="space-y-4">
-        <Notice>Check {sentTo} for a link to activate your clinic. It expires in 24 hours.</Notice>
-        <p className="text-sm text-ink-soft">No email after a few minutes? Check spam, or <ResendLink email={sentTo} />.</p>
-      </div>
-    );
-  }
 
   return (
     <form className="grid gap-4" noValidate onSubmit={(e) => {
@@ -22,8 +13,11 @@ export function RegisterForm() {
       const v = formValues(e.currentTarget);
       const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
       run(async () => {
-        await api("/api/auth/register", "POST", { ...v, timeZone, acceptTerms: v.acceptTerms === "on" });
-        setSentTo(v.email);
+        const res = await api<{ ok: boolean; redirectTo?: string }>("/api/auth/register", "POST", {
+          ...v, timeZone, acceptTerms: v.acceptTerms === "on",
+        });
+        router.push(res.redirectTo || "/app");
+        router.refresh();
       });
     }}>
       <FormError error={error} />
@@ -47,15 +41,5 @@ export function RegisterForm() {
       <button className="btn btn-primary" disabled={busy}>{busy ? "Registering…" : "Register clinic"}</button>
       <p className="text-sm text-ink-soft">Already registered? <Link href="/login" className="link">Sign in</Link></p>
     </form>
-  );
-}
-
-function ResendLink({ email }: { email: string }) {
-  const [done, setDone] = useState(false);
-  if (done) return <span>a new link is on its way</span>;
-  return (
-    <button type="button" className="link" onClick={async () => { await api("/api/auth/resend-verification", "POST", { email }).catch(() => {}); setDone(true); }}>
-      send a new link
-    </button>
   );
 }

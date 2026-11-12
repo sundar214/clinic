@@ -21,22 +21,13 @@ const reg = (email: string, extra: Record<string, unknown> = {}) => call(registe
 beforeEach(resetDb);
 
 describe("clinic registration", () => {
-  it("registers free, verifies email, activates the clinic and allows login", async () => {
+  it("registers free, activates the clinic immediately and allows login", async () => {
     const r = await reg("owner@sunrise.test");
-    expect(r.status).toBe(202);
+    expect(r.status).toBe(201);
     const clinic = (await owner.query("select status from clinics where email = 'owner@sunrise.test'")).rows[0];
-    expect(clinic.status).toBe("pending");
+    expect(clinic.status).toBe("active");
 
-    const blocked = await call(loginR.POST, { body: { email: "owner@sunrise.test", password: PASSWORD } });
-    expect(blocked.status).toBe(403);
-    expect(blocked.data.error.code).toBe("inactive");
-
-    const mail = await lastMail("owner@sunrise.test");
-    expect(mail.subject).toMatch(/Confirm your email/);
-    expect((await call(verify.POST, { body: { token: mail.token } })).status).toBe(200);
-    expect((await owner.query("select status from clinics where email = 'owner@sunrise.test'")).rows[0].status).toBe("active");
-
-    const cookie = await login("owner@sunrise.test");
+    const cookie = r.cookie || await login("owner@sunrise.test");
     const profile = await call(me.GET, { cookie });
     expect(profile.data.actors).toEqual(["clinic_admin"]);
 

@@ -75,11 +75,8 @@ export async function createClinic(slug: string) {
   const r = await call(register.POST, { body: {
     firstName: "Ada", lastName: `Admin-${slug}`, clinicName: `Clinic ${slug}`, clinicAddress: "1 Main St",
     phone: "+1 555 0100", email, password: PASSWORD, acceptTerms: true } });
-  if (r.status !== 202) throw new Error(JSON.stringify(r.data));
-  const { token } = await lastMail(email);
-  const v = await call(verify.POST, { body: { token } });
-  if (v.status !== 200) throw new Error(JSON.stringify(v.data));
-  const admin = await login(email);
+  if (r.status !== 201 && r.status !== 202) throw new Error(JSON.stringify(r.data));
+  const admin = r.cookie || await login(email);
   const clinicId = (await owner.query("select id from clinics where email = $1", [email])).rows[0].id as string;
   return { email, admin, clinicId };
 }

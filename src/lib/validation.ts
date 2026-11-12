@@ -53,6 +53,7 @@ const employeeBase = {
   phone,
   address: trimmed(500),
   jobTitle: optionalText(120),
+  password: password.optional(),
 };
 
 export const inviteEmployeeSchema = z.discriminatedUnion("category", [

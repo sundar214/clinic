@@ -24,7 +24,7 @@ export default async function Dashboard() {
   if (can(a, "staff.view")) {
     const sum = await clinicSummary(s.ctx);
     const steps = [
-      { done: true, label: "Register and confirm your email", href: null },
+      { done: true, label: "Register clinic", href: null },
       { done: sum.doctors > 0, label: "Add your first doctor", href: "/app/employees/new?category=doctor" },
       { done: sum.hoursSet, label: "Set each doctor's working hours", href: "/app/availability" },
       { done: sum.schedulers > 0, label: "Add a scheduler and choose their doctors", href: "/app/employees/new?category=scheduler" },

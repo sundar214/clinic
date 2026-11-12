@@ -25,9 +25,10 @@ export function InviteForm({ doctors, initialCategory }: {
       const v = formValues(form);
       const assignedDoctorIds = new FormData(form).getAll("doctor").map(String);
       run(async () => {
-        const created = await api<{ id: string }>("/api/employees", "POST", {
+        const created = await api<{ id: string; inviteUrl?: string }>("/api/employees", "POST", {
           category, firstName: v.firstName, lastName: v.lastName, email: v.email, phone: v.phone, address: v.address,
           jobTitle: v.jobTitle || undefined,
+          password: v.password || undefined,
           ...(category === "doctor" ? { specialty: v.specialty, licenseNumber: v.licenseNumber || undefined } : {}),
           ...(category === "scheduler" ? { assignedDoctorIds } : {}),
         });
@@ -62,6 +63,8 @@ export function InviteForm({ doctors, initialCategory }: {
           hint={category === "doctor" ? "For example, Attending Physician." : "For example, Front Desk Coordinator."} />
       </div>
       <Field name="address" label="Address" required error={error} />
+      <Field name="password" label="Initial password" type="password" error={error}
+        hint="Optional. If set, this employee account is active immediately and can sign in without needing an invitation link." />
       {category === "doctor" && (
         <div className="grid gap-4 sm:grid-cols-2">
           <Field name="specialty" label="Medical specialty" required error={error} />
@@ -88,7 +91,7 @@ export function InviteForm({ doctors, initialCategory }: {
       )}
       <div className="flex gap-3">
         <button className="btn btn-primary" disabled={busy || (category === "scheduler" && doctors.length === 0)}>
-          {busy ? "Sending invitation…" : "Send invitation"}
+          {busy ? "Adding employee…" : "Add employee"}
         </button>
         <Link href="/app/employees" className="btn btn-quiet">Cancel</Link>
       </div>

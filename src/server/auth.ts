@@ -63,40 +63,38 @@ export async function registerClinic(input: z.infer<typeof registerSchema>, meta
   await withTx(ctx, async (tx) => {
     await setTxContext(tx, { userId, clinicId });
     await tx.query(
-      `insert into clinics (id, name, address, phone, email, time_zone, status)
-       values ($1,$2,$3,$4,$5,$6,'pending')`,
+      `insert into clinics (id, name, address, phone, email, time_zone, status, activated_at)
+       values ($1,$2,$3,$4,$5,$6,'active',now())`,
       [clinicId, input.clinicName, input.clinicAddress, input.phone, input.email,
        input.timeZone ?? "America/Los_Angeles"]);
     await tx.query(
-      `insert into users (id, email, password_hash, first_name, last_name, phone, status)
-       values ($1,$2,$3,$4,$5,$6,'invited')`,
+      `insert into users (id, email, password_hash, first_name, last_name, phone, status, email_verified_at)
+       values ($1,$2,$3,$4,$5,$6,'active',now())`,
       [userId, input.email, passwordHash, input.firstName, input.lastName, input.phone]);
     await tx.query(
-      `insert into clinic_memberships (id, clinic_id, user_id, category, job_title, status)
-       values ($1,$2,$3,'admin','Clinic Administrator','invited')`, [membershipId, clinicId, userId]);
+      `insert into clinic_memberships (id, clinic_id, user_id, category, job_title, status, joined_at)
+       values ($1,$2,$3,'admin','Clinic Administrator','active',now())`, [membershipId, clinicId, userId]);
     await tx.query("insert into membership_roles (membership_id, clinic_id, role_key) values ($1,$2,'clinic_admin')",
       [membershipId, clinicId]);
     await tx.query("insert into clinic_settings (clinic_id) values ($1)", [clinicId]);
     const c = { ...ctx, userId, clinicId };
     await audit(tx, c, { action: "clinic.registered", entityType: "clinic", entityId: clinicId, scope: "clinic" });
-    await audit(tx, c, { action: "clinic.registered", entityType: "clinic", entityId: clinicId, scope: "platform",
+    await audit(tx, c, { action: "clinic.activated", entityType: "clinic", entityId: clinicId, scope: "platform",
       metadata: { clinicName: input.clinicName } });
-    const token = await issueToken(tx, userId, clinicId, "verify_email", TTL.verify);
-    await sendMail(tx, { to: input.email, ...templates.verifyEmail(input.firstName, link(`/verify-email?token=${token}`)) });
   });
-  return { ok: true as const };
+  return { ok: true as const, clinicId, userId };
 }
 
 export async function resendVerification(email: string, meta: Meta) {
   rateLimit(`resend-verify:${meta.ip ?? "?"}`, 5, minutes(60));
   const u = (await pool().query("select * from auth_find_user($1)", [email])).rows[0];
-  if (!u || u.email_verified_at || u.is_super_admin) return { ok: true as const };
+  if (!u || u.is_super_admin) return { ok: true as const };
   const m = (await pool().query("select * from auth_user_memberships($1)", [u.id])).rows[0];
-  if (!m || !m.roles.includes("clinic_admin") || m.clinic_status !== "pending") return { ok: true as const };
-  await withTx({ ...anonymous(meta), userId: u.id, clinicId: m.clinic_id }, async (tx) => {
-    const { rows } = await tx.query("select first_name from users where id = $1", [u.id]);
-    const token = await issueToken(tx, u.id, m.clinic_id, "verify_email", TTL.verify);
-    await sendMail(tx, { to: email, ...templates.verifyEmail(rows[0].first_name, link(`/verify-email?token=${token}`)) });
+  if (!m || !m.roles.includes("clinic_admin")) return { ok: true as const };
+  await withTx({ ...anonymous(meta), userId: u.id, clinicId: m.clinic_id, systemAction: "verify_email" }, async (tx) => {
+    await tx.query("update users set email_verified_at = coalesce(email_verified_at, now()), status = 'active' where id = $1", [u.id]);
+    await tx.query("update clinic_memberships set status = 'active', joined_at = coalesce(joined_at, now()) where user_id = $1", [u.id]);
+    await tx.query("update clinics set status = 'active', activated_at = coalesce(activated_at, now()) where id = $1", [m.clinic_id]);
   });
   return { ok: true as const };
 }
@@ -199,7 +197,7 @@ export async function login(email: string, password: string, meta: Meta): Promis
   const ok = await verifyPassword(u.password_hash, password);
   await pool().query("select auth_record_login($1, $2)", [u.id, ok]);
   if (!ok) throw bad;
-  if (u.status !== "active") throw new AppError(403, "inactive", "This account is not active. Check your email for an activation link.");
+  if (u.status !== "active") throw new AppError(403, "inactive", "This account is not active. Contact your administrator.");
 
   let membershipId: string | null = null;
   let clinicId: string | null = null;
@@ -208,7 +206,6 @@ export async function login(email: string, password: string, meta: Meta): Promis
     if (!m || m.membership_status !== "active") {
       throw new AppError(403, "inactive", "This account is not active. Contact your clinic administrator.");
     }
-    if (m.clinic_status === "pending") throw new AppError(403, "unverified", "Please confirm your email to activate your clinic.");
     if (m.clinic_status !== "active") {
       throw new AppError(403, "clinic_suspended", "Your clinic's account is not active. Contact support.");
     }

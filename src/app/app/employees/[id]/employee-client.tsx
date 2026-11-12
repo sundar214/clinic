@@ -9,9 +9,12 @@ export function EmployeeActions({ employee: e, isSelf }: { employee: Employee; i
   const router = useRouter();
   const { busy, error, run } = useSubmit();
   const [msg, setMsg] = useState<string | null>(null);
+  const [linkUrl, setLinkUrl] = useState<string | null>(null);
   const act = (path: string, body: unknown, done: string) => run(async () => {
-    await api(`/api/employees/${e.id}/${path}`, "POST", body);
+    const res = await api<{ ok: boolean; inviteUrl?: string; resetUrl?: string }>(`/api/employees/${e.id}/${path}`, "POST", body);
     setMsg(done);
+    if (res?.inviteUrl) setLinkUrl(res.inviteUrl);
+    else if (res?.resetUrl) setLinkUrl(res.resetUrl);
     router.refresh();
   });
   return (
@@ -36,6 +39,12 @@ export function EmployeeActions({ employee: e, isSelf }: { employee: Employee; i
         )}
       </div>
       {msg && <Notice>{msg}</Notice>}
+      {linkUrl && (
+        <div className="w-full rounded-md border border-action/30 bg-white p-3 text-sm">
+          <p className="font-semibold text-ink">Direct Link (copy and share with employee):</p>
+          <input readOnly value={linkUrl} className="input mt-1 w-full select-all font-mono text-xs" />
+        </div>
+      )}
       <FormError error={error} />
     </div>
   );

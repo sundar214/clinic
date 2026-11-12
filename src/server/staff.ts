@@ -2,7 +2,7 @@ import { z } from "zod";
 import { withTx, type Ctx, type Tx } from "./db";
 import { audit } from "./audit";
 import { issueToken, TTL } from "./auth";
-import { newId } from "./crypto";
+import { hashPassword, newId } from "./crypto";
 import { badRequest, conflict, notFound } from "./errors";
 import { requireClinic, requirePerm } from "./guard";
 import { link, sendMail, templates } from "./mail";
@@ -127,12 +127,18 @@ export async function inviteEmployee(ctx: Ctx, input: InviteEmployeeInput) {
   return withTx(ctx, async (tx) => {
     const inUse = (await tx.query("select auth_email_in_use($1) used", [input.email])).rows[0].used;
     if (inUse) throw conflict("That email can't be used for a new account. Ask the person for a different address.");
+    const hasPassword = !!(input as any).password;
+    const passwordHash = hasPassword ? await hashPassword((input as any).password) : null;
     await tx.query(
-      `insert into users (id, email, first_name, last_name, phone, address, status) values ($1,$2,$3,$4,$5,$6,'invited')`,
-      [userId, input.email, input.firstName, input.lastName, input.phone, input.address]);
+      `insert into users (id, email, password_hash, first_name, last_name, phone, address, status, email_verified_at)
+       values ($1,$2,$3,$4,$5,$6,$7,$8,$9)`,
+      [userId, input.email, passwordHash, input.firstName, input.lastName, input.phone, input.address,
+       hasPassword ? "active" : "invited", hasPassword ? new Date() : null]);
     await tx.query(
-      `insert into clinic_memberships (id, clinic_id, user_id, category, job_title, status) values ($1,$2,$3,$4,$5,'invited')`,
-      [membershipId, clinicId, userId, input.category, input.jobTitle ?? null]);
+      `insert into clinic_memberships (id, clinic_id, user_id, category, job_title, status, joined_at)
+       values ($1,$2,$3,$4,$5,$6,$7)`,
+      [membershipId, clinicId, userId, input.category, input.jobTitle ?? null,
+       hasPassword ? "active" : "invited", hasPassword ? new Date() : null]);
     for (const role of rolesForCategory(input.category)) {
       await tx.query("insert into membership_roles (membership_id, clinic_id, role_key) values ($1,$2,$3)",
         [membershipId, clinicId, role]);
@@ -144,13 +150,18 @@ export async function inviteEmployee(ctx: Ctx, input: InviteEmployeeInput) {
     if (input.category === "scheduler") {
       await setAssignmentsTx(tx, ctx, membershipId, input.assignedDoctorIds);
     }
-    const clinic = (await tx.query("select name from clinics where id = $1", [clinicId])).rows[0];
-    const token = await issueToken(tx, userId, clinicId, "invite", TTL.invite);
-    const roleName = input.category === "doctor" ? "a Doctor" : input.category === "scheduler" ? "an Appointment Scheduler" : (input.jobTitle ?? "staff");
-    await sendMail(tx, { to: input.email, ...templates.invite(input.firstName, clinic.name, roleName, link(`/accept-invite?token=${token}`)) });
-    await audit(tx, ctx, { action: "staff.invited", entityType: "membership", entityId: membershipId,
-      metadata: { category: input.category } });
-    return load(tx, membershipId);
+    let inviteUrl: string | null = null;
+    if (!hasPassword) {
+      const clinic = (await tx.query("select name from clinics where id = $1", [clinicId])).rows[0];
+      const token = await issueToken(tx, userId, clinicId, "invite", TTL.invite);
+      inviteUrl = link(`/accept-invite?token=${token}`);
+      const roleName = input.category === "doctor" ? "a Doctor" : input.category === "scheduler" ? "an Appointment Scheduler" : (input.jobTitle ?? "staff");
+      await sendMail(tx, { to: input.email, ...templates.invite(input.firstName, clinic.name, roleName, inviteUrl) });
+    }
+    await audit(tx, ctx, { action: hasPassword ? "staff.created" : "staff.invited", entityType: "membership", entityId: membershipId,
+      metadata: { category: input.category, directActive: hasPassword } });
+    const emp = await load(tx, membershipId);
+    return { ...emp, inviteUrl };
   });
 }
 
@@ -226,10 +237,11 @@ export async function resendInvite(ctx: Ctx, id: string) {
     if (e.status !== "invited") throw badRequest("Only people who haven't activated their account can be re-invited");
     const clinic = (await tx.query("select name from clinics where id = $1", [clinicId])).rows[0];
     const token = await issueToken(tx, e.userId, clinicId, "invite", TTL.invite);
+    const inviteUrl = link(`/accept-invite?token=${token}`);
     const roleName = e.category === "doctor" ? "a Doctor" : e.category === "scheduler" ? "an Appointment Scheduler" : (e.jobTitle ?? "staff");
-    await sendMail(tx, { to: e.email, ...templates.invite(e.firstName, clinic.name, roleName, link(`/accept-invite?token=${token}`)) });
+    await sendMail(tx, { to: e.email, ...templates.invite(e.firstName, clinic.name, roleName, inviteUrl) });
     await audit(tx, ctx, { action: "staff.invite_resent", entityType: "membership", entityId: id });
-    return { ok: true as const };
+    return { ok: true as const, inviteUrl };
   });
 }
 
@@ -240,9 +252,10 @@ export async function sendPasswordReset(ctx: Ctx, id: string) {
     const e = await load(tx, id);
     if (e.status !== "active") throw badRequest("Password resets are only for active accounts. Resend the invitation instead.");
     const token = await issueToken(tx, e.userId, clinicId, "reset_password", TTL.reset);
-    await sendMail(tx, { to: e.email, ...templates.resetPassword(e.firstName, link(`/reset-password?token=${token}`)) });
+    const resetUrl = link(`/reset-password?token=${token}`);
+    await sendMail(tx, { to: e.email, ...templates.resetPassword(e.firstName, resetUrl) });
     await audit(tx, ctx, { action: "staff.password_reset_sent", entityType: "membership", entityId: id });
-    return { ok: true as const };
+    return { ok: true as const, resetUrl };
   });
 }
 

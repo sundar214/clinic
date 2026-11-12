@@ -26,7 +26,6 @@ async function main() {
   await registerClinic({ firstName: "Maya", lastName: "Okafor", clinicName: "Sunrise Family Clinic (demo)",
     clinicAddress: "100 Demo Way, Sacramento, CA", phone: "+1 916 555 0100", email: admin, password: PASSWORD,
     timeZone: "America/Los_Angeles", acceptTerms: true }, meta);
-  await verifyEmail(await tokenFor(owner, admin), meta);
   const s = await getSession((await login(admin, PASSWORD, meta)).sessionToken, meta);
   const ctx: Ctx = s!.ctx;
   const people: any[] = [
