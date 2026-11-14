@@ -2,7 +2,7 @@
 -- The app role may never grant Super Admin or change a login email, even
 -- through a bug: those columns are simply not writable by clinicflow_app.
 revoke insert, update on users from clinicflow_app;
-grant insert (id, email, password_hash, first_name, last_name, phone, address, status)
+grant insert (id, email, password_hash, first_name, last_name, phone, address, status, email_verified_at)
   on users to clinicflow_app;
 grant update (password_hash, first_name, last_name, phone, address, email_verified_at, status,
               mfa_secret, mfa_enabled_at, failed_login_count, locked_until)

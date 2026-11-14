@@ -54,7 +54,7 @@ export async function registerClinic(input: z.infer<typeof registerSchema>, meta
     await withTx(ctx, async (tx) => {
       await sendMail(tx, { to: input.email, ...templates.registrationAttempt(link("/login")) });
     });
-    return { ok: true as const };
+    return { ok: true as const, existing: true as const };
   }
   const clinicId = newId();
   const userId = newId();
